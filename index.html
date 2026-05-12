@@ -45,6 +45,25 @@
       },
     };
 
+    const fetchCat = async (text) => {
+      const OPEN_API_DOMAIN = "https://cataas.com";
+      const response = await fetch(`${OPEN_API_DOMAIN}/cat/says/${text}?json=true`);
+      const responseJson = await response.json();
+      //return `${OPEN_API_DOMAIN}/cat/${responseJson._id}/says/${text}`; // NOTE: API 스펙 변경으로 강의 영상과 다른 URL로 변경했습니다.
+      return `${OPEN_API_DOMAIN}/cat/says/${text}`; // NOTE: API 스펙 변경으로 강의 영상과 다른 URL로 변경했습니다.
+    };
+
+    // const fetchCat = async (text) => {
+    //   const OPEN_API_DOMAIN = "https://http.cat";
+    //   const response = await fetch(
+    //     // `${OPEN_API_DOMAIN}/${text}.jpg`
+    //     `https://dog.ceo/api/breeds/image/random`
+    //   );
+    //   const responseJson = await response.json();
+    //   return `${responseJson.url}`; // NOTE: API 스펙 변경으로 강의 영상과 다른 URL로 변경했습니다.
+    // };
+
+
     const Title = (props) => {
       return (
         < h1 > {props.children}</h1 >
@@ -75,7 +94,7 @@
           setErrorMessage("빈 값으로 만들 수 없습니다.");
           return;
         }
-        updateMainCat();
+        updateMainCat(value);
       }
 
       return (
@@ -92,11 +111,12 @@
       );
     }
 
-    const MainCard = ({ img, onHeartClick }) => {
+    const MainCard = ({ img, onHeartClick, alreadyFavorite }) => {
+      const heartIcon = alreadyFavorite ? "💖" : "🤍"
       return (
         <div className="main-card">
           <img src={img} alt="고양이" width="400" />
-          <button onClick={onHeartClick} >🤍</button>
+          <button onClick={onHeartClick} >{heartIcon}</button>
         </div>
       );
     }
@@ -110,7 +130,9 @@
     }
 
     function Favorites({ favorites }) {
-
+      if (favorites.length === 0) {
+        return <div>사진 위 하트를 눌러 고양이 사진을 저장해봐요!</div>
+      }
       return (
         <ul className="favorites">
           {favorites.map((cat) => (<CatItem img={cat} key={cat} />))}
@@ -123,31 +145,71 @@
       const CAT2 = "https://cataas.com/cat/BxqL2EjFmtxDkAm2/says/inflearn";
       const CAT3 = "https://cataas.com/cat/18MD6byVC1yKGpXp/says/JavaScript";
 
-      const [counter, setCounter] = React.useState(
-        jsonLocalStorage.getItem('counter')
-      );
-      const [mainCat, setMainCat] = React.useState(CAT1);
-      const [favorites, setFavorites] = React.useState(
-        jsonLocalStorage.getItem('favorites') || []
-      );
+      // const [counter, setCounter] = React.useState(
+      //   jsonLocalStorage.getItem('counter')
+      // );
+      const [counter, setCounter] = React.useState(() => {
+        return jsonLocalStorage.getItem('counter');
+      });
 
-      function updateMainCat() {
-        setMainCat(CAT2);
-        const nextCounter = counter + 1;
-        setCounter(nextCounter);
-        jsonLocalStorage.setItem("counter", nextCounter);
+      const [mainCat, setMainCat] = React.useState(CAT1);
+      // const [favorites, setFavorites] = React.useState(
+      //   jsonLocalStorage.getItem('favorites') || []
+      // );
+      const [favorites, setFavorites] = React.useState(() => {
+        return jsonLocalStorage.getItem('favorites') || [];
+      });
+
+      const alreadyFavorite = favorites.includes(mainCat)
+
+      async function setInitialCat() {
+        const newCat = await fetchCat("First Cat");
+        console.log(newCat);
+        setMainCat(newCat);
+      }
+
+      React.useEffect(() => {
+        setInitialCat();
+      }, []);
+
+      // setInitialCat();
+      // React.useEffect(() => {
+      //   console.log('헬로')
+      // }, [counter]);
+
+
+      async function updateMainCat(value) {
+
+        const newCat = await fetchCat(value);
+
+        setMainCat(newCat);
+        // setCounter(nextCounter);
+        setCounter((prev) => {
+          const nextCounter = prev + 1;
+          jsonLocalStorage.setItem("counter", nextCounter);
+          return nextCounter;
+        })
+
+
       }
       function handleHeartClick() {
         const nextFavorites = [...favorites, mainCat];
         setFavorites(nextFavorites);
+
+
+
         jsonLocalStorage.setItem('favorites', nextFavorites);
+
+
       }
+
+      const conterTitle = counter === null ? "" : counter + "번째 ";
 
       return (
         <div>
-          <Title> {counter}번째 고양이 가라사대 </Title>
+          <Title> {conterTitle}고양이 가라사대 </Title>
           <Form updateMainCat={updateMainCat} />
-          <MainCard img={mainCat} onHeartClick={handleHeartClick} />
+          <MainCard img={mainCat} onHeartClick={handleHeartClick} alreadyFavorite={alreadyFavorite} />
           <Favorites favorites={favorites} />
         </div>
       );
